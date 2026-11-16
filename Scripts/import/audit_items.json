@@ -1,0 +1,9 @@
+{
+ "table": "DT_Items",
+ "rows": 1267,
+ "missing": {
+  "stack_max": 1050,
+  "weight_kg": 302
+ },
+ "unknown": {}
+}

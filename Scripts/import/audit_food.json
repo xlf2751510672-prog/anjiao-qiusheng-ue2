@@ -1,0 +1,8 @@
+{
+ "table": "DT_Food",
+ "rows": 63,
+ "missing": {
+  "weight_kg": 63
+ },
+ "unknown": {}
+}

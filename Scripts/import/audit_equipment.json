@@ -1,0 +1,11 @@
+{
+ "table": "DT_Equipment",
+ "rows": 217,
+ "missing": {
+  "weight_kg": 42
+ },
+ "unknown": {
+  "slot=BACKPACK": 6,
+  "obtain=制作（拾取亦可）": 2
+ }
+}

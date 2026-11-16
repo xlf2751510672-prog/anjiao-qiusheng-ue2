@@ -1,0 +1,15 @@
+{
+ "table": "DT_Facilities",
+ "rows": 127,
+ "missing": {
+  "cycle_s": 95,
+  "outputs_unparsed": 109,
+  "inputs_unparsed": 49,
+  "work_s": 4
+ },
+ "unknown": {
+  "drive=燃料（需邻近火源）": 1,
+  "drive=人力/水力": 1,
+  "drive=人力/时间": 1
+ }
+}

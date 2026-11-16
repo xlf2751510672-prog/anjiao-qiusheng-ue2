@@ -1,0 +1,16 @@
+{
+ "table": "DT_Spells",
+ "rows": 283,
+ "missing": {},
+ "unknown": {
+  "damage_type=自选（酸/寒/火/力场/闪电/毒素/心灵/雷鸣）": 1,
+  "damage_type=自选(酸/寒/火/闪电/毒素/雷鸣)": 1,
+  "damage_type=穿刺 + 寒冷": 1,
+  "damage_type=自选(酸/寒/火/闪电/毒素)": 1,
+  "damage_type=自选": 1,
+  "damage_type=光耀 / 黯蚀": 1,
+  "damage_type=火焰 / 寒冷": 1,
+  "damage_type=钝击 + 寒冷": 1,
+  "damage_type=火焰 + 光耀": 1
+ }
+}

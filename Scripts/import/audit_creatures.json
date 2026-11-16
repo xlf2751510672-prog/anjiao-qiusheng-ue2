@@ -1,0 +1,13 @@
+{
+ "table": "DT_Creatures",
+ "rows": 162,
+ "missing": {
+  "yield_total_kg": 51,
+  "hostility": 48
+ },
+ "unknown": {
+  "size=静止": 8,
+  "size=微型-小型": 2,
+  "size=微型集群": 4
+ }
+}

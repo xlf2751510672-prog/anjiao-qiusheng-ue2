@@ -1,0 +1,9 @@
+{
+ "table": "DT_Recipes",
+ "rows": 75,
+ "missing": {
+  "work_s": 75,
+  "hunger_cost": 75
+ },
+ "unknown": {}
+}

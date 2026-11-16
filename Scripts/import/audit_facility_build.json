@@ -1,0 +1,9 @@
+{
+ "table": "DT_FacilityCfg_BUILD",
+ "rows": 123,
+ "missing": {
+  "hunger_tier": 17,
+  "work_s": 4
+ },
+ "unknown": {}
+}
