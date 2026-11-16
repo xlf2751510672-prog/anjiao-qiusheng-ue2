@@ -18,6 +18,7 @@ public class AnjiaoGame : ModuleRules
 			"AnjiaoSim",
 			"AnjiaoSave",
 			"AnjiaoPresentation",
+			"Anjiao2", // R4：模板模块（表现层基类 AAnjiao2Character 来源；单向依赖 业务→模板，计划第九节）
 			"UMG",
 			"EnhancedInput"
 		});

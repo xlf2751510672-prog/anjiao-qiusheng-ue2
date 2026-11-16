@@ -9,6 +9,10 @@ Build/
 *.sln
 *.slnx
 
+# Python 脚本运行缓存（R4：check/mcp 脚本产物不入库）
+__pycache__/
+*.pyc
+
 # IDE / compiler cruft
 *.VC.db
 *.VC.opendb

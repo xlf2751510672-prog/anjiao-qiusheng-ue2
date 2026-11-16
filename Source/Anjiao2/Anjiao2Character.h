@@ -19,7 +19,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
  *  Implements a controllable orbiting camera
  */
 UCLASS(abstract)
-class AAnjiao2Character : public ACharacter
+class ANJIAO2_API AAnjiao2Character : public ACharacter
 {
 	GENERATED_BODY()
 
