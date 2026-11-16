@@ -124,6 +124,10 @@ public:
 	const FAnjiaoSpoilageBindings& GetSpoilageBindings() const { return Spoilage; }
 	const FAnjiaoItemPresets& GetPresets() const { return Presets; }
 
+	/** [玩测脚手架] 物品实例数只读反射口（R5 全链冒烟经 Python 读权威状态；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadItemCount() const { return Instances.Instances.Num(); }
+
 	/**
 	 * 唯一清单只读口（C11 兑现 C6/C7 接缝；RUN-UNIQUE-MARKS.AcquiredUniqueRowIds，writer MOD-ITEM，
 	 * ADR-S-0020 D-6 一面两 writer）。MOD-DUN 掉落去重只读它；全存档限 1 件由 AcquireItem 入包守卫。

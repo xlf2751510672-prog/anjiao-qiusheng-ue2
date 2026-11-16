@@ -128,6 +128,18 @@ public:
 	int64 GetRealtimeTimerTickCount() const { return RealtimeTimerTickCount; }
 	const FAnjiaoSaveIndex& GetIndexCache() const { return IndexCache; }
 
+	/** [玩测脚手架] 索引槽数只读反射口（R5 全链冒烟经 Python 读权威状态；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadSlotCount() const { return IndexCache.Slots.Num(); }
+
+	/** [玩测脚手架] 最近自动槽只读反射口（经既有 GetMostRecentAutoSlotId 转抄；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadMostRecentAutoSlot() const { return GetMostRecentAutoSlotId(); }
+
+	/** [玩测脚手架] 写盘次数只读反射口（经既有诊断读数转抄；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int64 PlaytestReadFlushCount() const { return FlushCount; }
+
 #if WITH_DEV_AUTOMATION_TESTS
 	/** 测试夹具注入口：直构存档目录 + 桥 + 战斗读数，绕过资产加载与装配根。 */
 	void InitializeForTest(const FString& InSaveDir, IAnjiaoSaveBridge* InBridge, FAnjiaoCombatReadoutFn InCombatReadout);

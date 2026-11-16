@@ -53,6 +53,30 @@ public:
 	virtual FAnjiaoThermalDemand GetThermalDemand(int64 CharacterInstanceId) const override;
 	virtual FAnjiaoEcoDailyOutcome DailySettlement(int64 AnchorSimSeconds) override;
 
+	/** [玩测脚手架] 采集节点行 ID 只读反射口（R5 全链冒烟经 Python 读权威状态；经既有读口转抄，零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	FName PlaytestReadNodeRow(int32 CellX, int32 CellY) const
+	{
+		FAnjiaoCellKey Cell; Cell.X = CellX; Cell.Y = CellY;
+		return GetGatherNodeReadout(Cell).NodeRowId;
+	}
+
+	/** [玩测脚手架] 采集节点可采位只读反射口（同上；哨兵格 bGatherable=true 但行 ID 空）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	bool PlaytestReadNodeGatherable(int32 CellX, int32 CellY) const
+	{
+		FAnjiaoCellKey Cell; Cell.X = CellX; Cell.Y = CellY;
+		return GetGatherNodeReadout(Cell).bGatherable;
+	}
+
+	/** [玩测脚手架] 采集节点再生截止只读反射口（同上；采集后 >0 = 枯竭入再生）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int64 PlaytestReadNodeRegenDeadline(int32 CellX, int32 CellY) const
+	{
+		FAnjiaoCellKey Cell; Cell.X = CellX; Cell.Y = CellY;
+		return GetGatherNodeReadout(Cell).RegenDeadlineSimSeconds;
+	}
+
 	// ---- 事件订阅口（唯一发布点本子系统） ----
 	virtual FAnjiaoCarcassSettledSignature& OnCarcassSettled() override { return CarcassSettledSubscribers; }
 	virtual FAnjiaoPopulationDepletedSignature& OnPopulationDepleted() override { return PopulationDepletedSubscribers; }

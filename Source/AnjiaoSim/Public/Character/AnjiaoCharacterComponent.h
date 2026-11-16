@@ -76,6 +76,14 @@ public:
 	const FAnjiaoCharacterAttributes& GetAttributes() const { return Attributes; }
 	const FAnjiaoPressures& GetPressures() const { return Pressures; }
 
+	/** [玩测脚手架] 生命骰已用只读反射口（R5 全链冒烟经 Python 读权威状态；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadHitDiceSpent() const { return Attributes.HitDiceSpent; }
+
+	/** [玩测脚手架] 体力当前值只读反射口（经既有 API-CHR-006 读口转抄；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadVigor() const { return GetPressureReadout(EAnjiaoPressureId::VIGOR).CurrentValue; }
+
 	/**
 	 * C7 读档恢复口（SEQ-LOAD L8 的 MOD-CHR 份；MOD-SAV 经桥调用）：属性/压力面整体回填。
 	 * 唯一 writer 仍是本组件（恢复也是写入口，GWT-CHR-02）；派生量（档/效果位/上限/调整值/理智净值）零回填、读档后现算。

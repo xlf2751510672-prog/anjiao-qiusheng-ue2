@@ -82,6 +82,10 @@ public:
 	const FAnjiaoFacilityWear& GetWear() const { return Wear; }
 	const FAnjiaoFacilityStorage& GetStorage() const { return Storage; }
 
+	/** [玩测脚手架] 设施实例数只读反射口（R5 全链冒烟经 Python 读权威状态；零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int32 PlaytestReadFacilityCount() const { return Instances.Instances.Num(); }
+
 	// ---- C7 存档采集/恢复口（生产路径；MOD-SAV 经桥调用） ----
 	void ExportState(FAnjiaoFacilityInstances& OutInstances, FAnjiaoFacilitySlots& OutSlots,
 		FAnjiaoFacilityWear& OutWear, FAnjiaoFacilityStorage& OutStorage) const;

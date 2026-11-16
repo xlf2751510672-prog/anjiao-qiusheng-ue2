@@ -63,6 +63,10 @@ public:
 	/** RUN-INP-ACTION-GATE 只读面（C7 存档汇总 / 判据用）。 */
 	const FAnjiaoInpActionGate& GetGate() const { return Gate; }
 
+	/** [玩测脚手架] 战斗态禁存位只读反射口（R5 全链冒烟经 Python 读权威状态；经 API-INP-005 读口转抄，零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	bool PlaytestReadBlocksSave() const { return GetCombatStateReadout().bBlocksSave; }
+
 	/** C12 配置视图只读口（换装意图 SWAP-LOCK-* 槽位→动作行映射用）。 */
 	const FAnjiaoActionCfgView& GetConfigView() const { return Cfg; }
 

@@ -150,6 +150,10 @@ public:
 	virtual int64 DeadlineOf(int32 DayOffset, int32 Hour, int32 Minute) const override;
 	virtual int64 RequestFastForward(int64 TargetSimSeconds) override;
 
+	/** [玩测脚手架] 模拟秒只读反射口（R5 全链冒烟经 Python 读权威状态；零规则零写，同 PlaytestReadHp 先例）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	int64 PlaytestReadSimSeconds() const { return Clock.SimSeconds; }
+
 	// ---- T0 帧内推进（JOB-CLOCK-ADVANCE；FTickableGameObject，宿主限制 ARC-TICK D-2） ----
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
