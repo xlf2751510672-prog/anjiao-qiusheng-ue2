@@ -8,6 +8,7 @@
 #include "AnjiaoSettingsService.h"
 #include "AnjiaoHudWidget.h"
 #include "AnjiaoMenuWidget.h"
+#include "AnjiaoPlaytestLogWidget.h"
 #include "AnjiaoInputCollectorComponent.h"
 #include "AnjiaoCharacterMoveComponent.h"
 #include "AnjiaoPlaytestScaffold.h"
@@ -66,6 +67,7 @@ namespace
 	TWeakObjectPtr<UAnjiaoUiService> GUiService;
 	TWeakObjectPtr<UAnjiaoHudWidget> GHudWidget;
 	TWeakObjectPtr<UAnjiaoMenuWidget> GMenuWidget;
+	TWeakObjectPtr<UAnjiaoPlaytestLogWidget> GPlaytestLogWidget;
 
 	// 意图订阅句柄（DisassembleSession 移除）。
 	FDelegateHandle GActionIntentHandle;
@@ -144,6 +146,30 @@ namespace
 		return GI ? GI->GetSubsystem<UAnjiaoContentSubsystem>() : nullptr;
 	}
 
+	// ---- [玩测脚手架]（R6 后玩测反馈批）：右下角战斗/采集日志（只转抄事实，零规则写） ----
+
+	void PushPlaytestLog(const FString& Line)
+	{
+		if (GPlaytestLogWidget.IsValid())
+		{
+			GPlaytestLogWidget->AppendLine(Line);
+		}
+	}
+
+	// 骰式展示（NdM[+X]；纯呈现转抄，非规则）。
+	FString DiceExprText(const FAnjiaoDiceExpr& E)
+	{
+		FString S = FString::Printf(TEXT("%dd%d"), E.Count, E.Faces);
+		if (E.Modifier > 0) { S += FString::Printf(TEXT("+%d"), E.Modifier); }
+		else if (E.Modifier < 0) { S += FString::Printf(TEXT("%d"), E.Modifier); }
+		return S;
+	}
+
+	FString SignedText(int32 V)
+	{
+		return V >= 0 ? FString::Printf(TEXT("+%d"), V) : FString::Printf(TEXT("%d"), V);
+	}
+
 	// ---- [玩测脚手架]（第五十九批）：攻击/采集执行接线助手（B13/正式装配批落地后替换） ----
 
 	// 成长配置装载（与 RunCreateChain C4 同一受检路径；读档重建后新 Pawn 需补配置）。
@@ -182,6 +208,26 @@ namespace
 		return NAME_None;
 	}
 
+	// 攻击组装取数（API-CHT-006 上游接缝的唯一取数路径；解析器与玩测日志转抄共用，纯读不掷骰）。
+	FAnjiaoAttackBuild BuildAttackFromWorld(UWorld* W, const FAnjiaoAttackIntent& Intent)
+	{
+		FAnjiaoAttackBuild B;
+		UAnjiaoCharacterComponent* Char = CharOf(W);
+		UAnjiaoProgressionComponent* Prog = ProgOf(W);
+		if (!Char || !Prog) { return B; }
+		const int32 StrMod = AnjiaoAttributeRules::AbilityModifierOf(Char->GetAbilityScore(EAnjiaoAbility::STR));
+		B.AttackModifier = StrMod + Prog->GetProficiencyBonus();
+		// 武器行：意图指定优先，否则主手装备；都无 ⇒ 徒手 1d4（[玩测脚手架] 占位，正式归内容行）。
+		FName WeaponRow = Intent.SourceRowId;
+		if (WeaponRow.IsNone()) { WeaponRow = MainHandWeaponRow(W); }
+		const IAnjiaoContentApi* Content = ContentOf(W);
+		const FAnjiaoEquipmentRow* Equip = (Content && !WeaponRow.IsNone()) ? Content->FindEquipmentRow(WeaponRow) : nullptr;
+		if (Equip) { B.DamageExpr = Equip->DamageDice; }
+		else { B.DamageExpr.Count = 1; B.DamageExpr.Faces = 4; }
+		B.FlatBonus = StrMod;
+		return B;
+	}
+
 	// 攻击组装/目标 AC 解析器绑定（API-CHT-006 上游接缝；照五链测试同构，生产口径）。
 	void WireAttackResolvers(UWorld* World)
 	{
@@ -190,22 +236,7 @@ namespace
 		TWeakObjectPtr<UWorld> WeakWorld(World);
 		Combat->SetAttackBuildResolver([WeakWorld](const FAnjiaoAttackIntent& Intent) -> FAnjiaoAttackBuild
 		{
-			FAnjiaoAttackBuild B;
-			UWorld* W = WeakWorld.Get();
-			UAnjiaoCharacterComponent* Char = CharOf(W);
-			UAnjiaoProgressionComponent* Prog = ProgOf(W);
-			if (!Char || !Prog) { return B; }
-			const int32 StrMod = AnjiaoAttributeRules::AbilityModifierOf(Char->GetAbilityScore(EAnjiaoAbility::STR));
-			B.AttackModifier = StrMod + Prog->GetProficiencyBonus();
-			// 武器行：意图指定优先，否则主手装备；都无 ⇒ 徒手 1d4（[玩测脚手架] 占位，正式归内容行）。
-			FName WeaponRow = Intent.SourceRowId;
-			if (WeaponRow.IsNone()) { WeaponRow = MainHandWeaponRow(W); }
-			const IAnjiaoContentApi* Content = ContentOf(W);
-			const FAnjiaoEquipmentRow* Equip = (Content && !WeaponRow.IsNone()) ? Content->FindEquipmentRow(WeaponRow) : nullptr;
-			if (Equip) { B.DamageExpr = Equip->DamageDice; }
-			else { B.DamageExpr.Count = 1; B.DamageExpr.Faces = 4; }
-			B.FlatBonus = StrMod;
-			return B;
+			return BuildAttackFromWorld(WeakWorld.Get(), Intent);
 		});
 		Combat->SetTargetAcResolver([WeakWorld](FName RowId, int64 InstanceId) -> int32
 		{
@@ -270,8 +301,17 @@ namespace
 				GMenuWidget = Menu;
 			}
 		}
-		// 两控件就位 ⇒ 摘钩子（一次性）。
-		if (GHudWidget.IsValid() && GMenuWidget.IsValid())
+		if (!GPlaytestLogWidget.IsValid())
+		{
+			UAnjiaoPlaytestLogWidget* Log = CreateWidget<UAnjiaoPlaytestLogWidget>(PC, UAnjiaoPlaytestLogWidget::StaticClass());
+			if (Log)
+			{
+				Log->AddToViewport();
+				GPlaytestLogWidget = Log;
+			}
+		}
+		// 三控件就位 ⇒ 摘钩子（一次性）。
+		if (GHudWidget.IsValid() && GMenuWidget.IsValid() && GPlaytestLogWidget.IsValid())
 		{
 			if (GEnsureWidgetsHandle.IsValid())
 			{
@@ -587,6 +627,7 @@ namespace
 		}
 		if (TargetRowId.IsNone() || TargetInstanceId == 0)
 		{
+			PushPlaytestLog(TEXT("攻击：无存活目标，未结算"));
 			return; // 无目标：起锁已完成（战斗锚点①已自察），不结算不猜目标
 		}
 
@@ -604,7 +645,37 @@ namespace
 			QuoteIntent.ActionRowId = Intent.ActionRowId;
 			Attack.AdvantageSources = Gate->CollectAdvantageSources(QuoteIntent);
 		}
+		// [玩测日志] 组装载荷转抄（与解析器同一取数助手；纯读不掷骰不写面）。
+		const FAnjiaoAttackBuild LogBuild = BuildAttackFromWorld(World, Attack);
 		const FAnjiaoAttackResolution Res = Combat->ResolveAttack(Attack);
+
+		// [玩测日志] 命中/失手事实行（全数转抄解析结果，零自算）：
+		// 攻击者→目标、命中骰自然值+加值=总值 vs AC、伤害骰式与最终伤害。
+		{
+			const FName WeaponRow = Attack.SourceRowId.IsNone() ? FName(TEXT("徒手")) : Attack.SourceRowId;
+			FString Line = FString::Printf(TEXT("%s#%lld→%s#%lld [%s] 命中骰 %d%s=%d vs AC%d"),
+				*Attack.AttackerRowId.ToString(), Attack.AttackerInstanceId,
+				*TargetRowId.ToString(), TargetInstanceId, *WeaponRow.ToString(),
+				Res.Roll.NaturalValue, *SignedText(Res.Roll.Total - Res.Roll.NaturalValue),
+				Res.Roll.Total, Res.TargetAC);
+			if (Res.bHit)
+			{
+				// 暴击骰数 ×2 固定加值不翻（ADR-0028 第 4 条③；转抄呈现，非二次结算）。
+				FAnjiaoDiceExpr ShownExpr = LogBuild.DamageExpr;
+				if (Res.bCrit) { ShownExpr.Count *= 2; }
+				const int32 FinalDamage = Res.Damage.HpBefore - Res.Damage.HpAfter;
+				Line += FString::Printf(TEXT(" ⇒ 命中%s 伤害骰 %s=%d%s ⇒ 伤害%d HP %d→%d"),
+					Res.bCrit ? TEXT("(暴击)") : TEXT(""),
+					*DiceExprText(ShownExpr), Res.Damage.RolledRaw,
+					*SignedText(LogBuild.FlatBonus),
+					FinalDamage, Res.Damage.HpBefore, Res.Damage.HpAfter);
+			}
+			else
+			{
+				Line += TEXT(" ⇒ 失手");
+			}
+			PushPlaytestLog(Line);
+		}
 
 		// 击杀后果（A6/A7 并列直调；跨零沿只发一次，此处按 HP=0 且本次命中判定）。
 		if (Res.bHit && Res.Damage.HpAfter <= 0 && Res.Damage.HpBefore > 0)
@@ -657,6 +728,7 @@ namespace
 		// 无节点格读数 bGatherable=true 是哨兵（NodeRowId 空）；须有真实节点行才可采（不猜节点）。
 		if (!Node.bGatherable || Node.NodeRowId.IsNone())
 		{
+			PushPlaytestLog(FString::Printf(TEXT("PLAYER#1 采集 (%d,%d)：无可采节点"), Cell.X, Cell.Y));
 			return; // 无可采节点：不起锁不结算
 		}
 
@@ -667,11 +739,32 @@ namespace
 		const FAnjiaoActionQuote Quote = Gate->BeginAction(GatherIntent);
 		if (!Quote.bAllowed)
 		{
+			PushPlaytestLog(FString::Printf(TEXT("PLAYER#1 采集 %s：起锁被拒（门控）"), *Node.NodeRowId.ToString()));
 			return; // 准入失败零写入（理由行 ID 归门控）
 		}
 
 		// 采集结算（植物路径；产出入包经 API-ITEM-001，再生截止经 REGEN-* 行）。
 		const FAnjiaoGatherResult Result = Eco->Gather(FName(TEXT("GATHER-PLANT")), 0, Cell);
+		// [玩测日志] 采集事实行（谁采了什么节点、获得什么；全数转抄结算回报）。
+		{
+			FString Line = FString::Printf(TEXT("PLAYER#1 采集 %s (%d,%d)"), *Node.NodeRowId.ToString(), Cell.X, Cell.Y);
+			if (Result.bSucceeded)
+			{
+				FString Outputs;
+				for (const FAnjiaoItemAmount& A : Result.Outputs)
+				{
+					Outputs += FString::Printf(TEXT("%s×%d "), *A.ItemRowId.ToString(), A.Count);
+				}
+				if (Outputs.IsEmpty()) { Outputs = TEXT("无产出 "); }
+				Line += FString::Printf(TEXT(" ⇒ 成功 获得 %s体力-%d"), *Outputs, Result.VigorCost);
+				if (Result.bUprooted) { Line += TEXT("（连根）"); }
+			}
+			else
+			{
+				Line += FString::Printf(TEXT(" ⇒ 失败（%s）"), *Result.FailReasonRowId.ToString());
+			}
+			PushPlaytestLog(Line);
+		}
 		if (Result.bSucceeded)
 		{
 			// 体力消耗（ECO-GATHER-VIGOR 行；经 API-CHR-009，计账归 CHR）。
@@ -960,8 +1053,10 @@ namespace AnjiaoGameSession
 
 		if (GHudWidget.IsValid()) { GHudWidget->RemoveFromParent(); }
 		if (GMenuWidget.IsValid()) { GMenuWidget->RemoveFromParent(); }
+		if (GPlaytestLogWidget.IsValid()) { GPlaytestLogWidget->RemoveFromParent(); }
 		GHudWidget = nullptr;
 		GMenuWidget = nullptr;
+		GPlaytestLogWidget = nullptr;
 		GPrimaryPawn = nullptr;
 		GUiService = nullptr;
 
