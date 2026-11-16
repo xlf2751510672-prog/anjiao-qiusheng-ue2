@@ -1,0 +1,33 @@
+# UE build artifacts — must never be committed (ADR-S-0002 §3 / ADR-S-0005 D-4).
+#判据: after saving a level, `git status` shows ONLY Content/**.uasset, never these.
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+Build/
+.vs/
+*.sln
+*.slnx
+
+# IDE / compiler cruft
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.aps
+*.xcworkspace
+enc_temp_folder/
+
+# OS cruft
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 保留件（05-HANDOFF 第四节口径：未经授权不提交、不还原）
+Plugins/
+.vsconfig
+UpgradeLog*.htm
+Backup/
+
+# 编辑器个人设置（不入库，沿用旧库只跟踪三份主配置的惯例）
+Config/DefaultEditorPerProjectUserSettings.ini
