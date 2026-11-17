@@ -12,6 +12,10 @@
 #include "AnjiaoCharacterMoveComponent.h"
 #include "AnjiaoMeleeSweepComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "State/AnjiaoWorldState.h"
 
 AAnjiaoCharacterPawn::AAnjiaoCharacterPawn()
@@ -28,6 +32,34 @@ AAnjiaoCharacterPawn::AAnjiaoCharacterPawn()
 	InputCollectorComponent = CreateDefaultSubobject<UAnjiaoInputCollectorComponent>(TEXT("InputCollector"));
 	MoveComponent = CreateDefaultSubobject<UAnjiaoCharacterMoveComponent>(TEXT("Move"));
 	MeleeSweepComponent = CreateDefaultSubobject<UAnjiaoMeleeSweepComponent>(TEXT("MeleeSweep"));
+
+	// [B69 资产替换] 主手武器网格（石斧）：构造期建组件，BeginPlay 挂 hand_r socket（网格就位后）。
+	WeaponMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
+	WeaponMeshComponent->ComponentTags.Add(TEXT("AnjiaoWeaponMesh")); // 扫描组件取 bounds 用
+	WeaponMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision); // 武器不阻挡移动
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> AxeMesh(TEXT("/Game/Art/SM_EQ_B_S4.SM_EQ_B_S4"));
+	if (AxeMesh.Succeeded())
+	{
+		WeaponMeshComponent->SetStaticMesh(AxeMesh.Object);
+	}
+}
+
+void AAnjiaoCharacterPawn::BeginPlay()
+{
+	Super::BeginPlay();
+	// [B69 资产替换] 武器挂右手 socket（网格就位后）；石斧模型原点近斧柄底，
+	// 相对旋转/位移按目视校准（玩测视觉通道，正式挂点归 B17）。
+	if (WeaponMeshComponent && WeaponMeshComponent->GetStaticMesh())
+	{
+		if (USkeletalMeshComponent* SkelMesh = GetMesh())
+		{
+			WeaponMeshComponent->AttachToComponent(SkelMesh,
+				FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
+			// 石斧沿手掌握持：斧柄朝掌心，斧头朝前（目视校准值，呈现侧）。
+			WeaponMeshComponent->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+			WeaponMeshComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 0.0f));
+		}
+	}
 }
 
 void AAnjiaoCharacterPawn::Tick(float DeltaSeconds)

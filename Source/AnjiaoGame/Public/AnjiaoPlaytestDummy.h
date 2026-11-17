@@ -10,6 +10,7 @@
 
 class UAnjiaoDamageableComponent;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 class UWidgetComponent;
 
 UCLASS()
@@ -29,9 +30,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Playtest")
 	TObjectPtr<UAnjiaoDamageableComponent> DamageableComponent;
 
-	/** [玩测脚手架] 人形网格（Manny；受击播蒙太奇；正式怪物资产归 B13/B17）。 */
+	/** [玩测脚手架] 人形网格（Manny；受击播蒙太奇；正式怪物资产归 B13/B17）。
+	 *  [B69 资产替换] 狼模型入库后隐藏人形，改用 WolfMeshComponent（静态网格，受击改位移反馈）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Playtest")
 	TObjectPtr<USkeletalMeshComponent> MeshComponent;
+
+	/** [B69 资产替换] 森林狼静态网格（SM_CRE_3_2_11；玩测视觉通道，正式绑定归 B17）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Playtest")
+	TObjectPtr<UStaticMeshComponent> WolfMeshComponent;
 
 	/** [玩测脚手架] 头顶血条（只读转抄可伤组件 HP；UMG 原生）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Playtest")

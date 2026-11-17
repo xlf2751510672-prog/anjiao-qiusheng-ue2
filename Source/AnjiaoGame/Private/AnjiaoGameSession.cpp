@@ -94,7 +94,7 @@ namespace
 	FAnjiaoUiActionIntent GPendingMeleeIntent;
 
 	// [OPEN-0023 方案B] 挥击窗口接线（定义在意图路由段；WireCharacter 先于其定义调用 ⇒ 前置声明）。
-	void WireMeleeWindow(UWorld* World);
+	void WireMeleeWindow(UWorld* World, AAnjiaoCharacterPawn* Pawn);
 
 	// ---- 上游取数助手（经注册表 D-7；未绑定返回 nullptr，调用方守卫） ----
 
@@ -549,7 +549,7 @@ namespace
 		// 改在 SpawnCharacterPawn 的 Possess 之后调用。
 		WireMoveRatio(World, Pawn);
 		WireAttackResolvers(World);
-		WireMeleeWindow(World);
+		WireMeleeWindow(World, Pawn);
 		if (GUiService.IsValid() && Pawn->DamageableComponent)
 		{
 			GUiService->SetDamageableEventSource(Pawn->DamageableComponent);
@@ -703,9 +703,10 @@ namespace
 	// [OPEN-0023 方案B] 挥击窗口接线（需/13-combat 2.3.11）：
 	// 通知状态 Begin/End 沿 → 扫描组件窗口开合；首次接触 → 消费待决意图经既有 API-CHT-006 结算一次；
 	// 窗口收尾未接触 ⇒ 挥空零结算（不掷骰不结算；门控冷却/战斗锚点已在起锁时写入，不因挥空退还）。
-	void WireMeleeWindow(UWorld* World)
+	void WireMeleeWindow(UWorld* World, AAnjiaoCharacterPawn* Pawn)
 	{
-		AAnjiaoCharacterPawn* Pawn = GPrimaryPawn.Get();
+		// [B69 修复] 用传入 Pawn（WireCharacter 调用时 GPrimaryPawn 尚未赋值，
+		// 旧版经 GPrimaryPawn.Get() 取空 ⇒ 通知订阅/扫描委托从未接上 ⇒ 攻击恒无结算）。
 		if (!Pawn || !Pawn->MeleeSweepComponent) { return; }
 		UAnjiaoMeleeSweepComponent* Sweep = Pawn->MeleeSweepComponent;
 		TWeakObjectPtr<UWorld> WeakWorld(World);

@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Character.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 
@@ -20,12 +21,20 @@ float UAnjiaoMeleeSweepComponent::SweepRadiusCm() const
 	// 灰盒期无武器网格 ⇒ 回落攻击者胶囊侧向尺度（灰盒几何即判定几何，换资产自动跟随）。
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	if (!Pawn) { return 0.0f; }
-	if (const USkeletalMeshComponent* Weapon = Pawn->FindComponentByClass<USkeletalMeshComponent>())
+	// [B69] 武器专用静态网格经 Tag 识别（AnjiaoWeaponMesh）；取其 bounds 球半径。
+	TArray<UActorComponent*> Comps;
+	Pawn->GetComponents(Comps);
+	for (UActorComponent* C : Comps)
 	{
-		// 注：FindComponentByClass 取到的是角色网格；武器专用网格经 Tag 区分（装配侧挂武器时打 Tag）。
-		if (Weapon->ComponentHasTag(TEXT("AnjiaoWeaponMesh")))
+		if (C && C->ComponentHasTag(TEXT("AnjiaoWeaponMesh")))
 		{
-			return static_cast<float>(Weapon->Bounds.SphereRadius);
+			if (const UStaticMeshComponent* Weapon = Cast<UStaticMeshComponent>(C))
+			{
+				if (Weapon->GetStaticMesh())
+				{
+					return static_cast<float>(Weapon->Bounds.SphereRadius);
+				}
+			}
 		}
 	}
 	if (const ACharacter* Char = Cast<ACharacter>(Pawn))
@@ -42,13 +51,25 @@ FVector UAnjiaoMeleeSweepComponent::SweepOrigin() const
 {
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	if (!Pawn) { return FVector::ZeroVector; }
-	// 武器 socket 优先（正式石斧入库后挂 hand_r socket，扫描随武器走）。
+	// [B69] 武器网格中心优先（石斧挂 hand_r，扫描随武器走）；取武器 bounds 中心。
+	TArray<UActorComponent*> Comps;
+	Pawn->GetComponents(Comps);
+	for (UActorComponent* C : Comps)
+	{
+		if (C && C->ComponentHasTag(TEXT("AnjiaoWeaponMesh")))
+		{
+			if (const UStaticMeshComponent* Weapon = Cast<UStaticMeshComponent>(C))
+			{
+				if (Weapon->GetStaticMesh())
+				{
+					return Weapon->Bounds.Origin;
+				}
+			}
+		}
+	}
+	// 回落：角色网格 hand_r socket（无武器网格时）。
 	if (USkeletalMeshComponent* Mesh = Pawn->FindComponentByClass<USkeletalMeshComponent>())
 	{
-		if (Mesh->DoesSocketExist(TEXT("AnjiaoWeaponTip")))
-		{
-			return Mesh->GetSocketLocation(TEXT("AnjiaoWeaponTip"));
-		}
 		if (Mesh->DoesSocketExist(TEXT("hand_r")))
 		{
 			return Mesh->GetSocketLocation(TEXT("hand_r"));

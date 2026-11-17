@@ -424,6 +424,24 @@ void UAnjiaoActionGateSubsystem::MaybeEmitCombatChanged(int64 AtSimSeconds)
 	CombatStateChangedSubscribers.Broadcast(Evt);
 }
 
+// ============================================================ [玩测脚手架] 诊断只读口（B69）
+
+FString UAnjiaoActionGateSubsystem::PlaytestReadGateDiag() const
+{
+	// 转抄 Gate 面 + now + 近战冷却截止（零规则零写；定位起锁被拒理由用）。
+	const int64 NowSec = Now();
+	const int64* MeleeCooldown = Gate.CooldownEndByAction.Find(FName(TEXT("ACT-EXEC-ATTACK-MELEE")));
+	return FString::Printf(
+		TEXT("now=%lld active=%s execEnd=%lld meleeCooldownEnd=%lld standSince=%lld lastAnchor=%lld nextDue=%lld"),
+		NowSec,
+		Gate.ActiveActionRowId.IsNone() ? TEXT("(none)") : *Gate.ActiveActionRowId.ToString(),
+		Gate.ExecEndSimSeconds,
+		MeleeCooldown ? *MeleeCooldown : -999,
+		Gate.StandStillSinceSimSeconds,
+		Gate.LastCombatAnchorSimSeconds,
+		NextActionDue);
+}
+
 // ============================================================ 事件与读档
 
 void UAnjiaoActionGateSubsystem::EmitLockChanged(FName ActionRowId,

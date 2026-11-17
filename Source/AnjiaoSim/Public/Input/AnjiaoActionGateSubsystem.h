@@ -67,6 +67,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
 	bool PlaytestReadBlocksSave() const { return GetCombatStateReadout().bBlocksSave; }
 
+	/** [玩测脚手架] 门控诊断只读反射口（B69 起锁被拒定位；转抄 Gate 面 + now，零规则零写）。 */
+	UFUNCTION(BlueprintPure, Category = "Anjiao|Playtest")
+	FString PlaytestReadGateDiag() const;
+
 	/** C12 配置视图只读口（换装意图 SWAP-LOCK-* 槽位→动作行映射用）。 */
 	const FAnjiaoActionCfgView& GetConfigView() const { return Cfg; }
 

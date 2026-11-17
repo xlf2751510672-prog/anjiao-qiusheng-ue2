@@ -20,6 +20,7 @@ class UAnjiaoDamageableComponent;
 class UAnjiaoInputCollectorComponent;
 class UAnjiaoCharacterMoveComponent;
 class UAnjiaoMeleeSweepComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class ANJIAOGAME_API AAnjiaoCharacterPawn : public AAnjiao2Character
@@ -30,6 +31,7 @@ public:
 	AAnjiaoCharacterPawn();
 
 	//~ Begin AActor interface
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	//~ End AActor interface
 
@@ -56,4 +58,9 @@ public:
 	/** 挥击窗口接触扫描（OPEN-0023 ✅ / 需/13-combat 2.3.11；只产接触事实，结算归装配侧）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Character")
 	TObjectPtr<UAnjiaoMeleeSweepComponent> MeleeSweepComponent;
+
+	/** [B69 资产替换] 主手武器网格（石斧 SM_EQ_B_S4，挂 hand_r socket；玩测视觉通道，正式绑定归 B17）。
+	 *  Tag=AnjiaoWeaponMesh 供扫描组件取碰撞 bounds（2.3.11 第 2 条尺寸随资产）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Character")
+	TObjectPtr<UStaticMeshComponent> WeaponMeshComponent;
 };

@@ -275,8 +275,18 @@ namespace
 			{
 				// AStaticMeshActor 组件默认 Static：运行时 SetStaticMesh 会被引擎拒绝（实测返回 false）。
 				Mesh->SetMobility(EComponentMobility::Movable);
-				Mesh->SetStaticMesh(PlaytestCubeMesh());
-				Mesh->SetWorldScale3D(FVector(0.5, 0.5, 0.8)); // 灰盒占位（资产替换归 B17）
+				// [B69 资产替换] 黑桦灵菌模型（SM_CRE_SP_3，玩测视觉通道）；缺失回落灰盒方块。
+				UStaticMesh* FungusMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/SM_CRE_SP_3.SM_CRE_SP_3"));
+				if (FungusMesh)
+				{
+					Mesh->SetStaticMesh(FungusMesh);
+					Mesh->SetWorldScale3D(FVector(1.0, 1.0, 1.0)); // 模型已厘米口径（高约44cm）
+				}
+				else
+				{
+					Mesh->SetStaticMesh(PlaytestCubeMesh());
+					Mesh->SetWorldScale3D(FVector(0.5, 0.5, 0.8)); // 灰盒占位（资产替换归 B17）
+				}
 				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			}
 			Marker->SetActorLabel(TEXT("PlaytestGatherNode"));
