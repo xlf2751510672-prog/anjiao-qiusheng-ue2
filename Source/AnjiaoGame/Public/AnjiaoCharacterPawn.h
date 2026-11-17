@@ -19,6 +19,7 @@ class UAnjiaoProgressionComponent;
 class UAnjiaoDamageableComponent;
 class UAnjiaoInputCollectorComponent;
 class UAnjiaoCharacterMoveComponent;
+class UAnjiaoMeleeSweepComponent;
 
 UCLASS()
 class ANJIAOGAME_API AAnjiaoCharacterPawn : public AAnjiao2Character
@@ -51,4 +52,8 @@ public:
 	/** 移动组件（MOD-INP 移动权威：持锁禁移/移速比率判定 + 移动沿回报）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Character")
 	TObjectPtr<UAnjiaoCharacterMoveComponent> MoveComponent;
+
+	/** 挥击窗口接触扫描（OPEN-0023 ✅ / 需/13-combat 2.3.11；只产接触事实，结算归装配侧）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Anjiao|Character")
+	TObjectPtr<UAnjiaoMeleeSweepComponent> MeleeSweepComponent;
 };

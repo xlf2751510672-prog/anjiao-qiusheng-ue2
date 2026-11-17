@@ -10,6 +10,7 @@
 #include "Combat/AnjiaoDamageableComponent.h"
 #include "AnjiaoInputCollectorComponent.h"
 #include "AnjiaoCharacterMoveComponent.h"
+#include "AnjiaoMeleeSweepComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "State/AnjiaoWorldState.h"
 
@@ -26,6 +27,7 @@ AAnjiaoCharacterPawn::AAnjiaoCharacterPawn()
 	// 表现层组件（MOD-INP 采集侧 + 移动权威；装配根注入接口）。
 	InputCollectorComponent = CreateDefaultSubobject<UAnjiaoInputCollectorComponent>(TEXT("InputCollector"));
 	MoveComponent = CreateDefaultSubobject<UAnjiaoCharacterMoveComponent>(TEXT("Move"));
+	MeleeSweepComponent = CreateDefaultSubobject<UAnjiaoMeleeSweepComponent>(TEXT("MeleeSweep"));
 }
 
 void AAnjiaoCharacterPawn::Tick(float DeltaSeconds)

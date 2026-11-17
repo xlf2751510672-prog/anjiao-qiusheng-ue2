@@ -11,6 +11,8 @@
 #include "AnjiaoPlaytestLogWidget.h"
 #include "AnjiaoInputCollectorComponent.h"
 #include "AnjiaoCharacterMoveComponent.h"
+#include "AnjiaoMeleeWindowNotify.h"
+#include "AnjiaoMeleeSweepComponent.h"
 #include "AnjiaoPlaytestScaffold.h"
 #include "AnjiaoPlaytestDummy.h"
 #include "Components/CapsuleComponent.h"
@@ -85,6 +87,14 @@ namespace
 
 	// [玩测脚手架修复] 读档完成事件句柄（桥回填后触发角色就绪信号 + HUD 刷新）。
 	FDelegateHandle GLoadDoneHandle;
+
+	// [OPEN-0023 方案B] 挥击窗口订阅句柄 + 起锁成功的待决攻击意图（接触事实到达时消费）。
+	FDelegateHandle GMeleeWindowHandle;
+	bool bPendingMeleeAttack = false;
+	FAnjiaoUiActionIntent GPendingMeleeIntent;
+
+	// [OPEN-0023 方案B] 挥击窗口接线（定义在意图路由段；WireCharacter 先于其定义调用 ⇒ 前置声明）。
+	void WireMeleeWindow(UWorld* World);
 
 	// ---- 上游取数助手（经注册表 D-7；未绑定返回 nullptr，调用方守卫） ----
 
@@ -539,6 +549,7 @@ namespace
 		// 改在 SpawnCharacterPawn 的 Possess 之后调用。
 		WireMoveRatio(World, Pawn);
 		WireAttackResolvers(World);
+		WireMeleeWindow(World);
 		if (GUiService.IsValid() && Pawn->DamageableComponent)
 		{
 			GUiService->SetDamageableEventSource(Pawn->DamageableComponent);
@@ -599,37 +610,15 @@ namespace
 
 	// ---- 意图路由回调（EVT-UI-001~008 → 既有写入口/权威时序） ----
 
-	// [玩测脚手架] 攻击执行段（SEQ-ATTACK A1~A8 的装配侧调用；正式怪物生成归 B13）。
-	void ExecutePlaytestAttack(UWorld* World, const FAnjiaoUiActionIntent& Intent)
+	// [OPEN-0023 方案B] 攻击结算段（SEQ-ATTACK A1~A8 的装配侧调用；接触事实驱动，需/13-combat 2.3.11）。
+	// 目标 = 挥击窗口扫描的首个接触事实（行 ID + 实例号）；全图寻址已退役（FindNearestDummy 不再用于攻击）。
+	void ResolvePlaytestAttackContact(UWorld* World, const FAnjiaoUiActionIntent& Intent,
+		FName TargetRowId, int64 TargetInstanceId)
 	{
 		UAnjiaoCombatSubsystem* Combat = CombatOf(World);
 		AAnjiaoCharacterPawn* Pawn = GPrimaryPawn.Get();
 		if (!Combat || !Pawn) { return; }
-
-		// 目标寻址：意图指定优先；否则最近存活假人（玩测脚手架；无目标则只起锁不结算）。
-		FName TargetRowId;
-		int64 TargetInstanceId = Intent.TargetInstanceId;
-		if (TargetInstanceId > 0)
-		{
-			// 意图带实例号：经战斗登记口反查（行 ID + 实例号寻址，禁 Actor 引用）。
-			// 玩测目标只有假人一行（正式多目标归 B13）；未登记 ⇒ 不结算。
-			UAnjiaoDamageableComponent* Dmg = Combat->FindDamageable(FName(TEXT("CRE-3-2-11")), TargetInstanceId);
-			if (Dmg) { TargetRowId = Dmg->GetRowId(); }
-		}
-		else
-		{
-			AAnjiaoPlaytestDummy* Dummy = AnjiaoPlaytestScaffold::FindNearestDummy(World, Pawn->GetActorLocation());
-			if (Dummy && Dummy->DamageableComponent)
-			{
-				TargetRowId = Dummy->DamageableComponent->GetRowId();
-				TargetInstanceId = Dummy->DamageableComponent->GetInstanceId();
-			}
-		}
-		if (TargetRowId.IsNone() || TargetInstanceId == 0)
-		{
-			PushPlaytestLog(TEXT("攻击：无存活目标，未结算"));
-			return; // 无目标：起锁已完成（战斗锚点①已自察），不结算不猜目标
-		}
+		if (TargetRowId.IsNone() || TargetInstanceId == 0) { return; }
 
 		FAnjiaoAttackIntent Attack;
 		Attack.AttackerRowId = FName(TEXT("PLAYER"));
@@ -682,11 +671,14 @@ namespace
 		{
 			UAnjiaoEcoSubsystem* Eco = EcoOf(World);
 			UAnjiaoProgressionComponent* Prog = ProgOf(World);
-			FAnjiaoCellKey DeathCell; // 假人死亡格键按位置换算（灰盒 200cm 口径）
-			if (AAnjiaoPlaytestDummy* Dummy = AnjiaoPlaytestScaffold::FindNearestDummy(World, Pawn->GetActorLocation()))
+			FAnjiaoCellKey DeathCell; // 死亡格键按接触目标宿主位置换算（灰盒 200cm 口径；身份反查，非全图寻址）
+			if (UAnjiaoDamageableComponent* DeadDmg = Combat->FindDamageable(TargetRowId, TargetInstanceId))
 			{
-				DeathCell.X = FMath::FloorToInt(Dummy->GetActorLocation().X / 200.0);
-				DeathCell.Y = FMath::FloorToInt(Dummy->GetActorLocation().Y / 200.0);
+				if (AActor* Host = DeadDmg->GetOwner())
+				{
+					DeathCell.X = FMath::FloorToInt(Host->GetActorLocation().X / 200.0);
+					DeathCell.Y = FMath::FloorToInt(Host->GetActorLocation().Y / 200.0);
+				}
 			}
 			if (Eco)
 			{
@@ -706,6 +698,74 @@ namespace
 				Prog->GrantXp(XpRow, 1);
 			}
 		}
+	}
+
+	// [OPEN-0023 方案B] 挥击窗口接线（需/13-combat 2.3.11）：
+	// 通知状态 Begin/End 沿 → 扫描组件窗口开合；首次接触 → 消费待决意图经既有 API-CHT-006 结算一次；
+	// 窗口收尾未接触 ⇒ 挥空零结算（不掷骰不结算；门控冷却/战斗锚点已在起锁时写入，不因挥空退还）。
+	void WireMeleeWindow(UWorld* World)
+	{
+		AAnjiaoCharacterPawn* Pawn = GPrimaryPawn.Get();
+		if (!Pawn || !Pawn->MeleeSweepComponent) { return; }
+		UAnjiaoMeleeSweepComponent* Sweep = Pawn->MeleeSweepComponent;
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		TWeakObjectPtr<AAnjiaoCharacterPawn> WeakPawn(Pawn);
+
+		// 可伤身份解析器：命中 Actor → 经战斗登记口反查行 ID + 实例号（存活才可伤；禁 Actor 引用进规则账）。
+		Sweep->SetIdentityResolver([WeakWorld](AActor* Actor, FName& OutRow, int64& OutInstance) -> bool
+		{
+			UWorld* W = WeakWorld.Get();
+			UAnjiaoCombatSubsystem* Combat = CombatOf(W);
+			if (!Combat || !Actor) { return false; }
+			if (AAnjiaoPlaytestDummy* Dummy = Cast<AAnjiaoPlaytestDummy>(Actor))
+			{
+				if (Dummy->DamageableComponent && Dummy->DamageableComponent->GetCurrentHp() > 0)
+				{
+					OutRow = Dummy->DamageableComponent->GetRowId();
+					OutInstance = Dummy->DamageableComponent->GetInstanceId();
+					return true;
+				}
+			}
+			return false; // 正式多目标归 B13（本批玩测只有假人一行）
+		});
+
+		// 首次接触事实 ⇒ 消费待决攻击意图，经既有 ResolveAttack 结算一次（每次攻击至多一次）。
+		Sweep->OnFirstContact.AddLambda([WeakWorld](const FAnjiaoMeleeContact& Contact)
+		{
+			UWorld* W = WeakWorld.Get();
+			if (!W || !bPendingMeleeAttack) { return; }
+			bPendingMeleeAttack = false;
+			ResolvePlaytestAttackContact(W, GPendingMeleeIntent, Contact.TargetRowId, Contact.TargetInstanceId);
+		});
+
+		// 挥空事实 ⇒ 零结算（2.3.11 第 3 条）：只清待决 + 日志留痕，不掷骰不写面。
+		Sweep->OnWhiff.AddLambda([WeakWorld]()
+		{
+			if (!WeakWorld.IsValid() || !bPendingMeleeAttack) { return; }
+			bPendingMeleeAttack = false;
+			PushPlaytestLog(TEXT("攻击：挥空（窗口内未接触）⇒ 零结算"));
+		});
+
+		// 通知状态沿 → 窗口开合（只认玩家 Pawn 网格；编辑器预览/其他宿主忽略）。
+		if (GMeleeWindowHandle.IsValid())
+		{
+			UAnjiaoMeleeWindowNotify::OnMeleeWindow.Remove(GMeleeWindowHandle);
+		}
+		GMeleeWindowHandle = UAnjiaoMeleeWindowNotify::OnMeleeWindow.AddLambda(
+			[WeakPawn](USkeletalMeshComponent* MeshComp, bool bBegin)
+		{
+			AAnjiaoCharacterPawn* P = WeakPawn.Get();
+			if (!P || !P->MeleeSweepComponent || !MeshComp) { return; }
+			if (MeshComp->GetOwner() != P) { return; }
+			if (bBegin)
+			{
+				P->MeleeSweepComponent->BeginWindow();
+			}
+			else
+			{
+				P->MeleeSweepComponent->EndWindow();
+			}
+		});
 	}
 
 	// [玩测脚手架] 采集执行段（API-ECO-GATHER → API-ITEM-001；起锁复用近战动作锚点行，同五链测试口径）。
@@ -802,10 +862,16 @@ namespace
 		ActionIntent.HeldItemInstanceId = Intent.HeldItemInstanceId;
 		const FAnjiaoActionQuote Quote = Gate->BeginAction(ActionIntent);
 
-		// [玩测脚手架] 攻击执行段：起锁成功后结算（SEQ-ATTACK；正式目标生成归 B13）。
+		// [OPEN-0023 方案B] 攻击：起锁成功 ⇒ 暂存待决意图，结算延迟到挥击窗口首次接触事实
+		// （需/13-combat 2.3.11：碰到才算；挥空零结算）。门控准入/冷却/战斗锚点仍在起锁时写入。
 		if (Quote.bAllowed && Intent.ActionRowId == AnjiaoActionCfgIds::ExecAttackMelee)
 		{
-			ExecutePlaytestAttack(World, Intent);
+			bPendingMeleeAttack = true;
+			GPendingMeleeIntent = Intent;
+		}
+		else if (!Quote.bAllowed && Intent.ActionRowId == AnjiaoActionCfgIds::ExecAttackMelee)
+		{
+			PushPlaytestLog(FString::Printf(TEXT("攻击：起锁被拒（%s）"), *Quote.BlockReasonRowId.ToString()));
 		}
 	}
 
@@ -1059,6 +1125,14 @@ namespace AnjiaoGameSession
 		GPlaytestLogWidget = nullptr;
 		GPrimaryPawn = nullptr;
 		GUiService = nullptr;
+
+		// [OPEN-0023 方案B] 摘挥击窗口订阅 + 清待决态（扫描委托随 Pawn 组件销毁自清）。
+		if (GMeleeWindowHandle.IsValid())
+		{
+			UAnjiaoMeleeWindowNotify::OnMeleeWindow.Remove(GMeleeWindowHandle);
+			GMeleeWindowHandle.Reset();
+		}
+		bPendingMeleeAttack = false;
 
 		// [玩测脚手架修复]（第五十九批）：摘延迟控件创建钩子 + 读档完成事件句柄。
 		if (GEnsureWidgetsHandle.IsValid())

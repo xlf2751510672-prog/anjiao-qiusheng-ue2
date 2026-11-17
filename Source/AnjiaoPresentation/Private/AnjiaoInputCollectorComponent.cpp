@@ -120,8 +120,14 @@ void UAnjiaoInputCollectorComponent::OnAttackTriggered(const FInputActionValue& 
 			if (UAnimInstance* Anim = Mesh->GetAnimInstance())
 			{
 				// FObjectFinder 只准构造期；运行期用 LoadObject。
-				// 模板 MM_Attack_01 是 AnimSequence（无独立蒙太奇资产）⇒ 槽蒙太奇播放。
-				if (UAnimSequence* AtkSeq = LoadObject<UAnimSequence>(nullptr,
+				// [OPEN-0023 方案B] 专用攻击蒙太奇 AM_AnjiaoMeleeAttack（模板 MM_Attack_01 + 挥击窗口通知状态）；
+				// 缺失回落模板序列槽蒙太奇（无窗口 ⇒ 不产接触事实，攻击零结算，不猜）。
+				if (UAnimMontage* AtkMontage = LoadObject<UAnimMontage>(nullptr,
+					TEXT("/Game/Anjiao/Anims/AM_AnjiaoMeleeAttack.AM_AnjiaoMeleeAttack")))
+				{
+					Anim->Montage_Play(AtkMontage);
+				}
+				else if (UAnimSequence* AtkSeq = LoadObject<UAnimSequence>(nullptr,
 					TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01")))
 				{
 					Anim->PlaySlotAnimationAsDynamicMontage(AtkSeq, FName(TEXT("DefaultSlot")));
